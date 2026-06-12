@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Fazenda Sustentável</title>
+    
+    <!-- Estilos -->
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        body {
+            background: #e8f5e9;
+            font-family: Arial, sans-serif;
+            text-align: center;
+        }
+        h1 {
+            color: #2e7d32;
+            margin-top: 20px;
+        }
+        canvas {
+            display: block;
+            margin: 20px auto;
+            border: 3px solid #2e7d32;
+            border-radius: 10px;
+            box-shadow: 0 0 10px rgba(0,0,0,.2);
+        }
+    </style>
+    
+    <!-- p5.js -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/p5.js/1.9.4/p5.js"></script>
+</head>
+<body>
+
+<h1>🌱 Fazenda Sustentável</h1>
+
+<!-- Código JavaScript do jogo -->
+<script>
+let ROUTE = "fazenda"; 
+
+let dinheiro = 50;
+let sustentabilidade = 0;
+const OBJETIVO_SUSTENTABILIDADE = 350;
+
+let inventario = {
+  "Milho": 0, "Trigo": 0, "Soja": 0, "Feijão": 0,
+  "Adubo Químico": 0, "Adubo Orgânico": 0
+};
+
+const PRECOS_COMPRA = {
+  "Milho": 2, "Trigo": 4, "Soja": 7, "Feijão": 10,
+  "Adubo Químico": 11, "Adubo Orgânico": 20, "Expandir Terra": 50
+};
+
+const PRECOS_VENDA = {
+  "Milho": 5, "Trigo": 8, "Soja": 10, "Feijão": 15
+};
+
+// --- SISTEMA DE TERRENOS ---
+let terrenos = [];
+const COLS = 4;
+const ROWS = 3;
+const TOTAL_TERRENOS = COLS * ROWS;
+let terrenosComprados = 3; 
+
+let mensagemAlerta = "";
+let mostrarAlerta = false;
+let terrenoAtivoRegando = null; 
+let ultimaPlantaColhida = "";
+
+function setup() {
+  createCanvas(800, 600);
+  
+  let index = 0;
+  for (let r = 0; r < ROWS; r++) {
+    for (let c = 0; c < COLS; c++) {
+      let w = 130;
+      let h = 110;
+      let x = 50 + c * (w + 20);
+      let y = 140 + r * (h + 30);
+      
+      let liberado = index < terrenosComprados;
+      terrenos.push(new Terreno(index, x, y, w, h, liberado));
+      index++;
+    }
+  }
+}
+
+function draw() {
+  background(220, 240, 220); 
+  
+  desenharHUD();
+
+  if (mostrarAlerta) {
+    desenharJanelaAlerta();
+    return; 
+  }
+
+  if (ROUTE === "fazenda") {
+    desenharFazenda();
+  } else if (ROUTE === "loja") {
+    desenharLoja();
+  }
+}
+
+function desenharHUD() {
+  fill(40, 40, 40);
+  noStroke();
+  rect(0, 0, width, 80);
+  
+  fill(255, 215, 0);
+  textSize(18);
+  textAlign(LEFT, CENTER);
+  text("💵 Caixa: R$ " + dinheiro, 20, 30);
+  
+  fill(255);
+  text("🌱 Sustentabilidade:", 220, 30);
+  
+  stroke(255);
+  noFill();
+  rect(390, 20, 200, 20);
+  
+  noStroke();
+  fill(46, 204, 113);
+  let larguraBarra = map(sustentabilidade, 0, OBJETIVO_SUSTENTABILIDADE, 0, 200, true);
+  rect(391, 21, larguraBarra, 18);
+  
+  fill(255);
+  textAlign(CENTER, CENTER);
+  text(floor(sustentabilidade) + " / " + OBJETIVO_SUSTENTABILIDADE, 490, 30);
+  
+  if (sustentabilidade >= OBJETIVO_SUSTENTABILIDADE) {
+    exibirAlerta("🎉 PARABÉNS! Você atingiu " + OBJETIVO_SUSTENTABILIDADE + " pontos de sustentabilidade e venceu o jogo!");
+    sustentabilidade = 0; 
+  }
+}
+
+function desenharFazenda() {
+  desenharBotao("Ir para a Loja 🏪", 650, 20, 130, 40, color(41, 128, 185), color(255));
+  
+  for (let t of terrenos) {
+    t.desenhar();
+  }
+}
+
+function desenharLoja() {
+  desenharBotao("Voltar para a Fazenda 🚜", 20, 20, 160, 40, color(41, 128, 185), color(255));
+  
+  fill(0);
+  textSize(24);
+  textAlign(CENTER, TOP);
+  text("LOJA DA FAZENDA", width / 2, 100);
+  
+  textSize(16);
+  textAlign(LEFT,CENTER);
+  fill(0);
+  text("🛒 COMPRAR SEMENTES / ADUBOS:", 40, 150);
+  
+  let itensCompra = Object.keys(PRECOS_COMPRA);
+  for (let i = 0; i < itensCompra.length; i++) {
+    let item = itensCompra[i];
+    let preco = PRECOS_COMPRA[item];
+    let y = 180 + i * 45;
+    
+    fill(255);
+    stroke(180);
+    rect(40, y, 340, 35, 5);
+    
+    fill(0);
+    noStroke();
+    textSize(13);
+    textAlign(LEFT,CENTER)
+    let txt = item === "Expandir Terra" ? `${item}` : `${item} (${inventario[item]})`;
+    text(txt, 52, y + 17);
+     
+    fill(40, 150, 40);
+    textStyle(BOLD);
+    textAlign(RIGHT, CENTER);
+    text( `R$ ${preco}`,270, y + 17);
+    textStyle(NORMAL);
+    
+    desenharBotao("Comprar", 285, y + 5, 85, 25, color(41, 128, 185), color(255));
+  }
+  
+  textSize(16);
+  textAlign(LEFT, CENTER);
+  fill(0); 
+  text("💰 VENDER PRODUTOS:", 420, 150);
+  
+  let itensVenda = Object.keys(PRECOS_VENDA);
+  for (let i = 0; i < itensVenda.length; i++) {
+    let item = itensVenda[i];
+    let preco = PRECOS_VENDA[item];
+    let y = 180 + i * 45;
+    
+    fill(255);
+    stroke(180);
+    rect(420, y, 340, 35, 5);
+    
+    fill(0);
+    noStroke();
+    textSize(13);
+    textAlign(LEFT, CENTER);
+    text(item, 432, y + 17);
+    
+    fill(40, 150, 40);
+    textStyle(BOLD);
+    textAlign(RIGHT, CENTER);
+    text(`R$ ${preco}`, 650, y + 17);
+    textStyle(NORMAL);
+    
+    desenharBotao("VenderTudo", 665, y + 5, 85, 25, color(41, 128, 185), color(255));
+  }
+}
+
+function desenharBotao(lbl, x, y, w, h, corBg, corTxt) {
+  fill(corBg);
+  stroke(0);
+  strokeWeight(1);
+  rect(x, y, w, h, 5);
+  fill(corTxt);
+  noStroke();
+  textAlign(CENTER, CENTER);
+  textSize(12);
+  text(lbl, x + w / 2, y + h / 2);
+}
+
+class Terreno {
+  constructor(id, x, y, w, h, liberado) {
+    this.id = id;
+    this.x = x;
+    this.y = y;
+    this.w = w;
+    this.h = h;
+    this.liberado = liberado;
+    
+    this.estado = "vazio"; 
+    this.tipoPlanta = "";
+    this.progressoAgua = 0; 
+    this.regandoModo = false;
+    this.tempoRestante = 0;
+    this.adubado = false;
+    this.tipoAdubo = "";
+  }
+  
+  desenhar() {
+    if (!this
